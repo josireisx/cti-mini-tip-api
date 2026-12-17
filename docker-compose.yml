@@ -1,0 +1,15 @@
+services:
+  cti-triage-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: meli-cti-triage
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /app/data/cti_triage.db
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets & local data
+.env
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+mini-tip/
+*.docx
+*.pdf
+*.patch
+cti-lab/samples/
+cti-lab/
+Relatorio_*.md

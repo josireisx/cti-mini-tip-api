@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTI Malware &amp; C2 Triage — Threat Intelligence Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">CTI</div>
+        <div>
+          <h1>CTI Malware &amp; C2 Triage</h1>
+          <p>VirusTotal v3 + LangGraph + Gemini (MITRE ATT&amp;CK &amp; D3FEND)</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-secondary" href="/docs" target="_blank" rel="noopener">API Docs (Swagger)</a>
+        <a class="btn btn-secondary" href="/history" target="_blank" rel="noopener">JSON /history</a>
+        <a class="btn btn-secondary" href="/c2/history" target="_blank" rel="noopener">JSON /c2/history</a>
+      </div>
+    </header>
+
+    <!-- Hash Analysis Card -->
+    <section class="card">
+      <h2>Analisar Hash SHA-256</h2>
+      <form id="analyze-form">
+        <div class="search-row">
+          <input
+            id="hash-input"
+            class="input-hash"
+            type="text"
+            name="hash"
+            maxlength="64"
+            placeholder="Cole um hash SHA-256 (64 caracteres hexadecimais)..."
+            required
+            autocomplete="off"
+          />
+          <button id="submit-btn" class="btn btn-primary" type="submit">
+            <span id="btn-spinner" class="spinner hidden"></span>
+            <span id="btn-label">Analisar Hash</span>
+          </button>
+        </div>
+        <div class="form-options">
+          <label class="checkbox-label">
+            <input id="force-refresh" type="checkbox" />
+            Forçar nova consulta no VirusTotal e reprocessar triagem (ignorar cache SQLite)
+          </label>
+          <button id="sample-btn" class="btn btn-secondary small" type="button">
+            Usar hash de exemplo
+          </button>
+        </div>
+      </form>
+
+      <div id="status-box" class="alert hidden"></div>
+
+      <div id="result-preview" class="hidden" style="margin-top: 18px;">
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Veredito &amp; Severidade</div>
+            <div id="preview-verdict" class="kpi-value"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Família Provável</div>
+            <div id="preview-family" class="kpi-value"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Detecções VT</div>
+            <div id="preview-ratio" class="kpi-value"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Plataforma Alvo</div>
+            <div id="preview-platform" class="kpi-value"></div>
+          </div>
+        </div>
+        <p id="preview-summary" class="muted" style="margin-top: 0;"></p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <a id="preview-report-link" class="btn btn-primary" href="#">Abrir Relatório Completo</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- C2 Analysis Card -->
+    <section class="card">
+      <h2>Analisar C2 (IP ou Domínio)</h2>
+      <form id="c2-form">
+        <div class="search-row">
+          <input
+            id="c2-input"
+            class="input-hash"
+            type="text"
+            name="indicator"
+            placeholder="Digite um IP, domínio ou IoC defanged (ex: 3.139.131.151 ou evil[.]example)..."
+            required
+            autocomplete="off"
+          />
+          <button id="c2-submit-btn" class="btn btn-primary" type="submit">
+            <span id="c2-spinner" class="spinner hidden"></span>
+            <span id="c2-btn-label">Analisar C2</span>
+          </button>
+        </div>
+        <div class="form-options">
+          <label class="checkbox-label">
+            <input id="c2-force-refresh" type="checkbox" />
+            Forçar nova consulta no VirusTotal (Passive DNS + arquivos comunicantes)
+          </label>
+          <button id="c2-sample-btn" class="btn btn-secondary small" type="button">
+            Usar IP de exemplo (3.139.131.151)
+          </button>
+        </div>
+      </form>
+
+      <div id="c2-status-box" class="alert hidden"></div>
+
+      <div id="c2-preview" class="hidden" style="margin-top: 18px;">
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Classificação C2</div>
+            <div id="c2-preview-verdict" class="kpi-value"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Papel / Infraestrutura</div>
+            <div id="c2-preview-role" class="kpi-value" style="font-size: 1.02rem;"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">AS Owner</div>
+            <div id="c2-preview-owner" class="kpi-value" style="font-size: 1.02rem;"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Detecções VT</div>
+            <div id="c2-preview-ratio" class="kpi-value"></div>
+          </div>
+        </div>
+        <p id="c2-preview-summary" class="muted" style="margin-top: 0;"></p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <a id="c2-preview-report-link" class="btn btn-primary" href="#">Abrir Relatório de C2</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hash History -->
+    <section class="card">
+      <h2>
+        <span>Histórico de Análises de Hash (SQLite3)</span>
+        <button id="refresh-history-btn" class="btn btn-secondary small" type="button">Atualizar</button>
+      </h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SHA-256</th>
+              <th>Arquivo / Plataforma</th>
+              <th>Família</th>
+              <th>Veredito</th>
+              <th>Severidade</th>
+              <th>VT</th>
+              <th>Relatório</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            {% if recent_items %}
+              {% for item in recent_items %}
+              <tr>
+                <td class="mono small" title="{{ item.sha256 }}">{{ item.sha256[:16] }}...</td>
+                <td>
+                  <div>{{ item.file_name or "N/D" }}</div>
+                  <div class="muted small">{{ item.target_platform or item.file_type or "Desconhecido" }}</div>
+                </td>
+                <td>{{ item.malware_family }}</td>
+                <td><span class="badge badge-{{ item.verdict }}">{{ item.verdict }}</span></td>
+                <td><span class="badge badge-{{ item.severity }}">{{ item.severity }}</span></td>
+                <td class="mono small">{{ item.detection_ratio }}</td>
+                <td>
+                  <a class="btn btn-secondary small" href="{{ item.report_url }}">Ver Relatório</a>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="7" class="muted">Nenhuma análise de hash salva ainda.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- C2 History -->
+    <section class="card">
+      <h2>
+        <span>Histórico de Análises de C2 (SQLite3)</span>
+        <button id="refresh-c2-history-btn" class="btn btn-secondary small" type="button">Atualizar</button>
+      </h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Indicador</th>
+              <th>AS Owner / Papel</th>
+              <th>Classificação</th>
+              <th>Severidade</th>
+              <th>VT</th>
+              <th>Relatório</th>
+            </tr>
+          </thead>
+          <tbody id="c2-history-tbody">
+            {% if recent_c2_items %}
+              {% for item in recent_c2_items %}
+              <tr>
+                <td class="mono small">{{ item.indicator }} <span class="muted">({{ item.indicator_type }})</span></td>
+                <td>
+                  <div>{{ item.as_owner or "N/D" }}</div>
+                  <div class="muted small">{{ item.infrastructure_role }}</div>
+                </td>
+                <td><span class="badge badge-{{ item.verdict }}">{{ item.verdict }}</span></td>
+                <td><span class="badge badge-{{ item.severity }}">{{ item.severity }}</span></td>
+                <td class="mono small">{{ item.detection_ratio }}</td>
+                <td>
+                  <a class="btn btn-secondary small" href="{{ item.report_url }}">Ver Relatório</a>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="muted">Nenhuma análise de C2 salva ainda.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SAMPLE_HASH = "7a8fc48ce4df4448b91a1e6b66410cca6993ac072cb12860b9cfa6438b25ed8e";
+    const SAMPLE_C2 = "3.139.131.151";
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    async function parseResponseSafely(response) {
+      const rawText = await response.text();
+      try {
+        return rawText ? JSON.parse(rawText) : {};
+      } catch (_err) {
+        return { detail: rawText || "Resposta inválida do servidor." };
+      }
+    }
+
+    function computeTotalEngines(stats) {
+      return (
+        (stats.malicious || 0) +
+        (stats.suspicious || 0) +
+        (stats.undetected || 0) +
+        (stats.harmless || 0) +
+        (stats.timeout || 0) +
+        (stats.failure || 0)
+      );
+    }
+
+    // ---------------- Hash Triage ----------------
+    const form = document.getElementById("analyze-form");
+    const hashInput = document.getElementById("hash-input");
+    const forceRefresh = document.getElementById("force-refresh");
+    const submitBtn = document.getElementById("submit-btn");
+    const btnSpinner = document.getElementById("btn-spinner");
+    const btnLabel = document.getElementById("btn-label");
+    const statusBox = document.getElementById("status-box");
+    const resultPreview = document.getElementById("result-preview");
+    const historyTbody = document.getElementById("history-tbody");
+
+    function showStatus(box, message, type) {
+      box.textContent = message;
+      box.className = `alert alert-${type}`;
+    }
+
+    function setLoading(loading) {
+      submitBtn.disabled = loading;
+      btnSpinner.classList.toggle("hidden", !loading);
+      btnLabel.textContent = loading ? "Analisando..." : "Analisar Hash";
+    }
+
+    document.getElementById("sample-btn").addEventListener("click", () => {
+      hashInput.value = SAMPLE_HASH;
+      hashInput.focus();
+    });
+
+    async function loadHistory() {
+      try {
+        const res = await fetch("/history?limit=25");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.items || data.items.length === 0) {
+          historyTbody.innerHTML = '<tr><td colspan="7" class="muted">Nenhuma análise de hash salva ainda.</td></tr>';
+          return;
+        }
+        historyTbody.innerHTML = data.items
+          .map(
+            (item) => `
+          <tr>
+            <td class="mono small" title="${escapeHtml(item.sha256)}">${escapeHtml(item.sha256.slice(0, 16))}...</td>
+            <td>
+              <div>${escapeHtml(item.file_name || "N/D")}</div>
+              <div class="muted small">${escapeHtml(item.target_platform || item.file_type || "Desconhecido")}</div>
+            </td>
+            <td>${escapeHtml(item.malware_family)}</td>
+            <td><span class="badge badge-${escapeHtml(item.verdict)}">${escapeHtml(item.verdict)}</span></td>
+            <td><span class="badge badge-${escapeHtml(item.severity)}">${escapeHtml(item.severity)}</span></td>
+            <td class="mono small">${escapeHtml(item.detection_ratio)}</td>
+            <td><a class="btn btn-secondary small" href="${escapeHtml(item.report_url)}">Ver Relatório</a></td>
+          </tr>`
+          )
+          .join("");
+      } catch (err) {
+        console.error("Erro ao carregar histórico:", err);
+      }
+    }
+
+    document.getElementById("refresh-history-btn").addEventListener("click", loadHistory);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const sha256 = hashInput.value.trim();
+      if (!/^[a-fA-F0-9]{64}$/.test(sha256)) {
+        showStatus(statusBox, "Hash inválido. Informe exatamente 64 caracteres hexadecimais (SHA-256).", "error");
+        return;
+      }
+
+      resultPreview.classList.add("hidden");
+      setLoading(true);
+      showStatus(statusBox, "Consultando VirusTotal v3 e executando triagem com agente LangGraph + Gemini...", "info");
+
+      try {
+        const response = await fetch("/analyze/hash", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hash: sha256,
+            force_refresh: forceRefresh.checked,
+          }),
+        });
+
+        const payload = await parseResponseSafely(response);
+        if (!response.ok) {
+          const detail =
+            typeof payload.detail === "string"
+              ? payload.detail
+              : JSON.stringify(payload.detail || "Falha ao analisar hash.");
+          showStatus(statusBox, `Erro (${response.status}): ${detail}`, "error");
+          return;
+        }
+
+        const report = payload.triage_report;
+        const vt = payload.vt_data;
+        const stats = vt.detection_stats || {};
+        const total = computeTotalEngines(stats);
+
+        showStatus(
+          statusBox,
+          payload.cached
+            ? "Análise recuperada do histórico SQLite3 local."
+            : "Triagem concluída e salva com sucesso no SQLite3.",
+          "success"
+        );
+
+        document.getElementById("preview-verdict").innerHTML =
+          `<span class="badge badge-${escapeHtml(report.verdict)}">${escapeHtml(report.verdict)}</span> ` +
+          `<span class="badge badge-${escapeHtml(report.severity)}">${escapeHtml(report.severity)} (${escapeHtml(report.risk_score)}/100)</span>`;
+        document.getElementById("preview-family").textContent = report.malware_attribution.family_name;
+        document.getElementById("preview-ratio").textContent = `${stats.malicious || 0}/${total}`;
+        document.getElementById("preview-platform").textContent = report.target_platform;
+        document.getElementById("preview-summary").textContent = report.executive_summary;
+        document.getElementById("preview-report-link").href = payload.report_url;
+
+        resultPreview.classList.remove("hidden");
+        await loadHistory();
+      } catch (err) {
+        showStatus(statusBox, `Erro de rede ao conectar à API: ${err.message}`, "error");
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // ---------------- C2 Triage ----------------
+    const c2Form = document.getElementById("c2-form");
+    const c2Input = document.getElementById("c2-input");
+    const c2ForceRefresh = document.getElementById("c2-force-refresh");
+    const c2SubmitBtn = document.getElementById("c2-submit-btn");
+    const c2Spinner = document.getElementById("c2-spinner");
+    const c2BtnLabel = document.getElementById("c2-btn-label");
+    const c2StatusBox = document.getElementById("c2-status-box");
+    const c2Preview = document.getElementById("c2-preview");
+    const c2HistoryTbody = document.getElementById("c2-history-tbody");
+
+    function setC2Loading(loading) {
+      c2SubmitBtn.disabled = loading;
+      c2Spinner.classList.toggle("hidden", !loading);
+      c2BtnLabel.textContent = loading ? "Analisando C2..." : "Analisar C2";
+    }
+
+    document.getElementById("c2-sample-btn").addEventListener("click", () => {
+      c2Input.value = SAMPLE_C2;
+      c2Input.focus();
+    });
+
+    async function loadC2History() {
+      try {
+        const res = await fetch("/c2/history?limit=25");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.items || data.items.length === 0) {
+          c2HistoryTbody.innerHTML = '<tr><td colspan="6" class="muted">Nenhuma análise de C2 salva ainda.</td></tr>';
+          return;
+        }
+        c2HistoryTbody.innerHTML = data.items
+          .map(
+            (item) => `
+          <tr>
+            <td class="mono small">${escapeHtml(item.indicator)} <span class="muted">(${escapeHtml(item.indicator_type)})</span></td>
+            <td>
+              <div>${escapeHtml(item.as_owner || "N/D")}</div>
+              <div class="muted small">${escapeHtml(item.infrastructure_role)}</div>
+            </td>
+            <td><span class="badge badge-${escapeHtml(item.verdict)}">${escapeHtml(item.verdict)}</span></td>
+            <td><span class="badge badge-${escapeHtml(item.severity)}">${escapeHtml(item.severity)}</span></td>
+            <td class="mono small">${escapeHtml(item.detection_ratio)}</td>
+            <td><a class="btn btn-secondary small" href="${escapeHtml(item.report_url)}">Ver Relatório</a></td>
+          </tr>`
+          )
+          .join("");
+      } catch (err) {
+        console.error("Erro ao carregar histórico C2:", err);
+      }
+    }
+
+    document.getElementById("refresh-c2-history-btn").addEventListener("click", loadC2History);
+
+    c2Form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const indicator = c2Input.value.trim();
+      if (!indicator) return;
+
+      c2Preview.classList.add("hidden");
+      setC2Loading(true);
+      showStatus(c2StatusBox, "Consultando VirusTotal v3 (ASN, Passive DNS, arquivos comunicantes) e triando C2 com Gemini...", "info");
+
+      try {
+        const response = await fetch("/analyze/c2", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            indicator,
+            force_refresh: c2ForceRefresh.checked,
+          }),
+        });
+
+        const payload = await parseResponseSafely(response);
+        if (!response.ok) {
+          const detail =
+            typeof payload.detail === "string"
+              ? payload.detail
+              : JSON.stringify(payload.detail || "Falha ao analisar C2.");
+          showStatus(c2StatusBox, `Erro (${response.status}): ${detail}`, "error");
+          return;
+        }
+
+        const report = payload.triage_report;
+        const vt = payload.vt_data;
+        const stats = vt.detection_stats || {};
+        const total = computeTotalEngines(stats);
+
+        showStatus(
+          c2StatusBox,
+          payload.cached
+            ? "Análise de C2 recuperada do histórico SQLite3 local."
+            : "Triagem de C2 concluída e salva no SQLite3.",
+          "success"
+        );
+
+        document.getElementById("c2-preview-verdict").innerHTML =
+          `<span class="badge badge-${escapeHtml(report.verdict)}">${escapeHtml(report.verdict)}</span> ` +
+          `<span class="badge badge-${escapeHtml(report.severity)}">${escapeHtml(report.severity)} (${escapeHtml(report.risk_score)}/100)</span>`;
+        document.getElementById("c2-preview-role").textContent = report.infrastructure_role;
+        document.getElementById("c2-preview-owner").textContent = vt.as_owner || "N/D";
+        document.getElementById("c2-preview-ratio").textContent = `${stats.malicious || 0}/${total}`;
+        document.getElementById("c2-preview-summary").textContent = report.executive_summary;
+        document.getElementById("c2-preview-report-link").href = payload.report_url;
+
+        c2Preview.classList.remove("hidden");
+        await loadC2History();
+      } catch (err) {
+        showStatus(c2StatusBox, `Erro de rede ao conectar à API: ${err.message}`, "error");
+      } finally {
+        setC2Loading(false);
+      }
+    });
+  </script>
+</body>
+</html>

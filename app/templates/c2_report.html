@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relatório C2 — {{ record.indicator }}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">C2</div>
+        <div>
+          <h1>Relatório de Triagem de Infraestrutura C2</h1>
+          <p class="mono">{{ record.indicator }} ({{ record.indicator_type | upper }})</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-secondary" href="/">← Nova Análise</a>
+        {% if vt.vt_permalink %}
+        <a class="btn btn-secondary" href="{{ vt.vt_permalink }}" target="_blank" rel="noopener">Abrir no VirusTotal</a>
+        {% endif %}
+        <button class="btn btn-primary" type="button" onclick="window.print()">Imprimir / PDF</button>
+      </div>
+    </header>
+
+    {% if report.is_shared_cdn_or_os_noise %}
+    <div class="alert alert-info" style="margin-top: 0; margin-bottom: 20px;">
+      <strong>Atenção (Risco de Falso Positivo):</strong> Este indicador está associado a infraestrutura compartilhada de CDN/Cloud ou telemetria legítima de SO. Evite bloqueio amplo por IP sem validar o domínio/SNI ou contexto de processo.
+    </div>
+    {% endif %}
+
+    <!-- KPI Overview -->
+    <section class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-label">Classificação C2</div>
+        <div class="kpi-value">
+          <span class="badge badge-{{ report.verdict }}">{{ report.verdict }}</span>
+        </div>
+        <div class="muted small">Confiança: {{ report.confidence }}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Severidade &amp; Risco</div>
+        <div class="kpi-value">
+          <span class="badge badge-{{ report.severity }}">{{ report.severity }}</span>
+          <span style="margin-left: 6px;">{{ report.risk_score }}/100</span>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Papel da Infraestrutura</div>
+        <div class="kpi-value" style="font-size: 1.05rem;">{{ report.infrastructure_role }}</div>
+        <div class="muted small">{{ vt.as_owner or "ASN não informado" }}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Detecções VT &amp; Malwares</div>
+        <div class="kpi-value">{{ vt.detection_stats.detection_ratio }}</div>
+        <div class="muted small">Arquivos comunicantes: {{ vt.communicating_files_count }}</div>
+      </div>
+    </section>
+
+    <!-- Summary & Technical Analysis -->
+    <section class="card">
+      <h2>Resumo Executivo</h2>
+      <p style="margin-top: 0;">{{ report.executive_summary }}</p>
+
+      <h3>Análise Técnica de Infraestrutura</h3>
+      <p style="margin-top: 0; white-space: pre-line;">{{ report.technical_analysis }}</p>
+
+      {% if report.probable_malware_families %}
+      <h3>Famílias de Malware Associadas</h3>
+      <div class="tags-wrap">
+        {% for fam in report.probable_malware_families %}
+        <span class="badge badge-malicious">{{ fam }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Network Metadata & Detections -->
+    <div class="two-col">
+      <section class="card">
+        <h2>Metadados de Rede / WHOIS</h2>
+        <dl class="meta-list">
+          <dt>Indicador</dt>
+          <dd class="mono">{{ vt.indicator }}</dd>
+
+          <dt>Tipo</dt>
+          <dd>{{ vt.indicator_type | upper }}</dd>
+
+          <dt>ASN</dt>
+          <dd class="mono">{% if vt.asn %}AS{{ vt.asn }}{% else %}N/D{% endif %}</dd>
+
+          <dt>AS Owner</dt>
+          <dd>{{ vt.as_owner or "N/D" }}</dd>
+
+          <dt>País</dt>
+          <dd>{{ vt.country or "N/D" }}</dd>
+
+          <dt>Bloco / Rede</dt>
+          <dd class="mono small">{{ vt.network or "N/D" }}</dd>
+
+          {% if vt.registrar %}
+          <dt>Registrar</dt>
+          <dd>{{ vt.registrar }}</dd>
+          {% endif %}
+
+          {% if vt.creation_date %}
+          <dt>Criação</dt>
+          <dd class="small">{{ vt.creation_date }}</dd>
+          {% endif %}
+
+          <dt>Reputação VT</dt>
+          <dd>{{ vt.reputation }}</dd>
+
+          <dt>JARM</dt>
+          <dd class="mono small">{{ vt.jarm or "N/D" }}</dd>
+
+          <dt>Analisado em</dt>
+          <dd class="small">{{ record.analyzed_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</dd>
+        </dl>
+
+        {% if vt.categories %}
+        <h3>Categorias</h3>
+        <div class="tags-wrap">
+          {% for cat in vt.categories %}
+          <span class="badge badge-tag">{{ cat }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>Detecções VirusTotal</h2>
+        {% if vt.top_detections %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Engine</th>
+                <th>Categoria</th>
+                <th>Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for det in vt.top_detections[:15] %}
+              <tr>
+                <td>{{ det.engine }}</td>
+                <td><span class="badge badge-{{ det.category }}">{{ det.category }}</span></td>
+                <td class="mono small">{{ det.result }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted">Nenhuma engine do VirusTotal marcou este indicador diretamente como malicioso/suspeito.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- Passive DNS & Communicating Files -->
+    <div class="two-col">
+      <section class="card">
+        <h2>
+          <span>Passive DNS (Resoluções)</span>
+          <span class="badge badge-info">{{ vt.passive_dns_resolutions | length }}</span>
+        </h2>
+        {% if vt.passive_dns_resolutions %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{% if vt.indicator_type == "ip" %}Hostname{% else %}Endereço IP{% endif %}</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for res in vt.passive_dns_resolutions %}
+              <tr>
+                <td class="mono small">{{ res.value }}</td>
+                <td class="small muted">{{ res.date[:10] if res.date else "N/D" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted">Nenhuma resolução Passive DNS retornada pela API do VirusTotal.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>Arquivos Comunicantes (Malware)</span>
+          <span class="badge badge-attack">{{ vt.communicating_files_count }}</span>
+        </h2>
+        {% if vt.communicating_files %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SHA-256</th>
+                <th>Arquivo / Tipo</th>
+                <th>Maliciosos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for f in vt.communicating_files %}
+              <tr>
+                <td class="mono small" title="{{ f.sha256 }}">{{ f.sha256[:16] }}...</td>
+                <td>
+                  <div class="small">{{ f.name or "N/D" }}</div>
+                  <div class="muted small">{{ f.file_type or "" }}</div>
+                </td>
+                <td>
+                  <span class="badge {% if f.malicious_count >= 5 %}badge-malicious{% elif f.malicious_count > 0 %}badge-suspicious{% else %}badge-info{% endif %}">
+                    {{ f.malicious_count }}
+                  </span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted">Nenhum arquivo comunicante listado para este indicador (ou restrito pela cota da API).</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- Pivoting Leads -->
+    {% if report.pivoting_leads %}
+    <section class="card">
+      <h2>Pistas de Pivoting (Shodan / Censys / ThreatFox / Passive DNS)</h2>
+      <ul class="rec-list">
+        {% for lead in report.pivoting_leads %}
+        <li>{{ lead }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <!-- MITRE D3FEND Mitigations -->
+    <section class="card">
+      <h2>
+        <span>Mitigações de Rede (MITRE D3FEND)</span>
+        <span class="badge badge-d3fend">{{ report.d3fend_mitigations | length }} controles</span>
+      </h2>
+      {% if report.d3fend_mitigations %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>D3FEND ID</th>
+              <th>Tática</th>
+              <th>Contramedida</th>
+              <th>Recomendação Acionável</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mit in report.d3fend_mitigations %}
+            <tr>
+              <td><span class="badge badge-d3fend">{{ mit.d3fend_id }}</span></td>
+              <td>{{ mit.tactic }}</td>
+              <td><strong>{{ mit.technique_name }}</strong></td>
+              <td>{{ mit.recommendation }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">Nenhuma mitigação D3FEND listada.</p>
+      {% endif %}
+    </section>
+
+    <!-- Analyst Recommendations -->
+    {% if report.analyst_recommendations %}
+    <section class="card">
+      <h2>Recomendações para o SOC / Blue Team</h2>
+      <ul class="rec-list">
+        {% for rec in report.analyst_recommendations %}
+        <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</body>
+</html>

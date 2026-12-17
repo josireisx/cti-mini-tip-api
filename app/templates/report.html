@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relatório CTI — {{ record.sha256[:16] }}...</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">CTI</div>
+        <div>
+          <h1>Relatório de Triagem de Malware</h1>
+          <p class="mono">{{ record.sha256 }}</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-secondary" href="/">← Nova Análise</a>
+        {% if vt.vt_permalink %}
+        <a class="btn btn-secondary" href="{{ vt.vt_permalink }}" target="_blank" rel="noopener">Abrir no VirusTotal</a>
+        {% endif %}
+        <button class="btn btn-primary" type="button" onclick="window.print()">Imprimir / PDF</button>
+      </div>
+    </header>
+
+    <!-- KPI Overview -->
+    <section class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-label">Veredito Final</div>
+        <div class="kpi-value">
+          <span class="badge badge-{{ report.verdict }}">{{ report.verdict }}</span>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Severidade &amp; Score de Risco</div>
+        <div class="kpi-value">
+          <span class="badge badge-{{ report.severity }}">{{ report.severity }}</span>
+          <span style="margin-left: 6px;">{{ report.risk_score }}/100</span>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Família Provável</div>
+        <div class="kpi-value">{{ report.malware_attribution.family_name }}</div>
+        <div class="muted small">
+          {{ report.malware_attribution.category }} · Confiança: {{ report.malware_attribution.confidence }}
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Detecções VirusTotal</div>
+        <div class="kpi-value">{{ vt.detection_stats.detection_ratio }}</div>
+        <div class="muted small">
+          Maliciosos: {{ vt.detection_stats.malicious }} · Suspeitos: {{ vt.detection_stats.suspicious }}
+        </div>
+      </div>
+    </section>
+
+    <!-- Executive Summary -->
+    <section class="card">
+      <h2>Resumo Executivo</h2>
+      <p style="margin-top: 0;">{{ report.executive_summary }}</p>
+
+      <h3>Análise Técnica</h3>
+      <p style="margin-top: 0; white-space: pre-line;">{{ report.technical_analysis }}</p>
+
+      <h3>Justificativa da Atribuição de Família</h3>
+      <p style="margin-top: 0;">{{ report.malware_attribution.reasoning }}</p>
+    </section>
+
+    <!-- File Metadata & Detections -->
+    <div class="two-col">
+      <section class="card">
+        <h2>Metadados do Artefato</h2>
+        <dl class="meta-list">
+          <dt>Plataforma Alvo</dt>
+          <dd><strong>{{ report.target_platform }}</strong></dd>
+
+          <dt>Nome Principal</dt>
+          <dd class="mono">{{ vt.meaningful_name or "N/D" }}</dd>
+
+          <dt>Tipo de Arquivo</dt>
+          <dd>{{ vt.file_type or "N/D" }}{% if vt.type_tag %} ({{ vt.type_tag }}){% endif %}</dd>
+
+          <dt>Magic</dt>
+          <dd class="small">{{ vt.magic or "N/D" }}</dd>
+
+          <dt>Tamanho</dt>
+          <dd>{% if vt.size_bytes is not none %}{{ vt.size_bytes }} bytes{% else %}N/D{% endif %}</dd>
+
+          <dt>SHA-256</dt>
+          <dd class="mono small">{{ vt.sha256 }}</dd>
+
+          <dt>SHA-1</dt>
+          <dd class="mono small">{{ vt.sha1 or "N/D" }}</dd>
+
+          <dt>MD5</dt>
+          <dd class="mono small">{{ vt.md5 or "N/D" }}</dd>
+
+          <dt>Analisado em</dt>
+          <dd class="small">{{ record.analyzed_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</dd>
+        </dl>
+
+        {% if vt.tags %}
+        <h3>Tags VirusTotal</h3>
+        <div class="tags-wrap">
+          {% for tag in vt.tags %}
+          <span class="badge badge-tag">{{ tag }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if vt.names %}
+        <h3>Nomes Observados</h3>
+        <div class="tags-wrap">
+          {% for name in vt.names[:12] %}
+          <span class="badge badge-tag mono">{{ name }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>Principais Detecções AV</h2>
+        {% if vt.suggested_threat_label %}
+        <p class="small muted" style="margin-top: 0;">
+          Rótulo sugerido pelo VT: <strong class="mono">{{ vt.suggested_threat_label }}</strong>
+        </p>
+        {% endif %}
+
+        {% if vt.top_detections %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Engine</th>
+                <th>Categoria</th>
+                <th>Assinatura</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for det in vt.top_detections[:15] %}
+              <tr>
+                <td>{{ det.engine }}</td>
+                <td><span class="badge badge-{{ det.category }}">{{ det.category }}</span></td>
+                <td class="mono small">{{ det.result }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted">Nenhuma detecção maliciosa ou suspeita registrada pelos motores AV.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- MITRE ATT&CK TTPs -->
+    <section class="card">
+      <h2>
+        <span>TTPs Mapeadas (MITRE ATT&amp;CK)</span>
+        <span class="badge badge-attack">{{ report.ttps | length }} técnicas</span>
+      </h2>
+      {% if report.ttps %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Tática</th>
+              <th>Técnica</th>
+              <th>Evidência Observada</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ttp in report.ttps %}
+            <tr>
+              <td>
+                <a
+                  class="badge badge-attack"
+                  href="https://attack.mitre.org/techniques/{{ ttp.technique_id.replace('.', '/') }}/"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {{ ttp.technique_id }}
+                </a>
+              </td>
+              <td>{{ ttp.tactic }}</td>
+              <td><strong>{{ ttp.technique_name }}</strong></td>
+              <td>{{ ttp.evidence }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">Nenhuma técnica MITRE ATT&amp;CK confirmada com a telemetria disponível.</p>
+      {% endif %}
+    </section>
+
+    <!-- MITRE D3FEND Mitigations -->
+    <section class="card">
+      <h2>
+        <span>Mitigações e Contramedidas (MITRE D3FEND)</span>
+        <span class="badge badge-d3fend">{{ report.d3fend_mitigations | length }} controles</span>
+      </h2>
+      {% if report.d3fend_mitigations %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>D3FEND ID</th>
+              <th>Tática</th>
+              <th>Contramedida</th>
+              <th>Recomendação Acionável</th>
+              <th>TTPs Mitigadas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mit in report.d3fend_mitigations %}
+            <tr>
+              <td><span class="badge badge-d3fend">{{ mit.d3fend_id }}</span></td>
+              <td>{{ mit.tactic }}</td>
+              <td><strong>{{ mit.technique_name }}</strong></td>
+              <td>{{ mit.recommendation }}</td>
+              <td>
+                <div class="tags-wrap">
+                  {% for tid in mit.mitigated_ttp_ids %}
+                  <span class="badge badge-attack">{{ tid }}</span>
+                  {% endfor %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">Nenhuma mitigação MITRE D3FEND listada.</p>
+      {% endif %}
+    </section>
+
+    <!-- Curated IoCs -->
+    <section class="card">
+      <h2>Indicadores de Comprometimento (IoCs)</h2>
+      <div class="two-col">
+        <div>
+          <h3>Hashes</h3>
+          <ul class="ioc-list">
+            <li class="ioc-item">SHA-256: {{ report.iocs.sha256 }}</li>
+            {% if report.iocs.sha1 %}<li class="ioc-item">SHA-1: {{ report.iocs.sha1 }}</li>{% endif %}
+            {% if report.iocs.md5 %}<li class="ioc-item">MD5: {{ report.iocs.md5 }}</li>{% endif %}
+          </ul>
+
+          {% if report.iocs.domains %}
+          <h3>Domínios ({{ report.iocs.domains | length }})</h3>
+          <ul class="ioc-list">
+            {% for d in report.iocs.domains %}
+            <li class="ioc-item ioc-item-flex">
+              <span>{{ d }}</span>
+              <button class="btn btn-secondary btn-xs no-print c2-pivot-btn" type="button" data-indicator="{{ d }}">
+                Analisar C2 →
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if report.iocs.ips %}
+          <h3>Endereços IP ({{ report.iocs.ips | length }})</h3>
+          <ul class="ioc-list">
+            {% for ip in report.iocs.ips %}
+            <li class="ioc-item ioc-item-flex">
+              <span>{{ ip }}</span>
+              <button class="btn btn-secondary btn-xs no-print c2-pivot-btn" type="button" data-indicator="{{ ip }}">
+                Analisar C2 →
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if report.iocs.urls %}
+          <h3>URLs ({{ report.iocs.urls | length }})</h3>
+          <ul class="ioc-list">
+            {% for u in report.iocs.urls %}<li class="ioc-item">{{ u }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+
+        <div>
+          {% if report.iocs.file_paths %}
+          <h3>Caminhos de Arquivo ({{ report.iocs.file_paths | length }})</h3>
+          <ul class="ioc-list">
+            {% for fp in report.iocs.file_paths %}<li class="ioc-item">{{ fp }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if report.iocs.commands %}
+          <h3>Comandos Executados ({{ report.iocs.commands | length }})</h3>
+          <ul class="ioc-list">
+            {% for cmd in report.iocs.commands %}<li class="ioc-item">{{ cmd }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if report.iocs.registry_keys %}
+          <h3>Chaves de Registro ({{ report.iocs.registry_keys | length }})</h3>
+          <ul class="ioc-list">
+            {% for rk in report.iocs.registry_keys %}<li class="ioc-item">{{ rk }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if report.iocs.mutexes %}
+          <h3>Mutexes ({{ report.iocs.mutexes | length }})</h3>
+          <ul class="ioc-list">
+            {% for mx in report.iocs.mutexes %}<li class="ioc-item">{{ mx }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if not report.iocs.file_paths and not report.iocs.commands and not report.iocs.registry_keys and not report.iocs.mutexes %}
+          <h3>Artefatos de Host</h3>
+          <p class="muted small">Nenhum artefato de host relevante confirmado após a filtragem de ruído de sandbox.</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Sandbox Noise Filtered -->
+    <section class="card">
+      <h2>
+        <span>Ruídos de Sandbox Filtrados</span>
+        <span class="badge badge-info">{{ report.filtered_noise | length }} descartados</span>
+      </h2>
+      {% if report.filtered_noise %}
+      <p class="muted small" style="margin-top: 0;">
+        Os artefatos abaixo foram automaticamente descartados por incompatibilidade de plataforma ou por representarem telemetria benigna de sandbox.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th>Indicador Descartado</th>
+              <th>Motivo Técnico</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for noise in report.filtered_noise %}
+            <tr>
+              <td><span class="badge badge-tag">{{ noise.category }}</span></td>
+              <td class="mono small">{{ noise.indicator }}</td>
+              <td class="small">{{ noise.reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">Nenhum ruído óbvio de sandbox foi detectado nesta amostra.</p>
+      {% endif %}
+    </section>
+
+    <!-- Analyst Recommendations -->
+    {% if report.analyst_recommendations %}
+    <section class="card">
+      <h2>Próximos Passos Recomendados (SOC / Threat Intel)</h2>
+      <ul class="rec-list">
+        {% for rec in report.analyst_recommendations %}
+        <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <script>
+    document.querySelectorAll(".c2-pivot-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const indicator = btn.dataset.indicator;
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Analisando...";
+        try {
+          const response = await fetch("/analyze/c2", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ indicator, force_refresh: false }),
+          });
+          const rawText = await response.text();
+          let payload = {};
+          try {
+            payload = rawText ? JSON.parse(rawText) : {};
+          } catch (_e) {
+            payload = { detail: rawText };
+          }
+          if (!response.ok) {
+            alert(`Erro ao analisar C2 (${response.status}): ${payload.detail || "Falha inesperada"}`);
+            btn.disabled = false;
+            btn.textContent = originalText;
+            return;
+          }
+          window.location.href = payload.report_url;
+        } catch (err) {
+          alert(`Erro de rede ao analisar C2: ${err.message}`);
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
