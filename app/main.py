@@ -104,31 +104,20 @@ async def lifespan(application: FastAPI):
 
 
 API_DESCRIPTION = """
-Triagem automatizada de **malware** (hash SHA-256) e de **infraestrutura de C2** (IP ou domínio).
-A API consulta o VirusTotal v3, remove o ruído de sandbox e usa um agente **LangGraph** com **Gemini**
-para devolver veredito, família, TTPs do MITRE ATT&CK, IoCs e mitigações do MITRE D3FEND, em JSON.
-Cada análise fica gravada em SQLite e pode ser aberta como relatório HTML.
+Triagem automatizada de **arquivos** (SHA-256) e de **infraestrutura de C2** (IP ou domínio), com
+VirusTotal v3, um agente **LangGraph** e o **Gemini**. Cada resposta traz veredito, família, TTPs do
+MITRE ATT&CK, IoCs e mitigações do MITRE D3FEND, em JSON, e fica gravada para consulta e relatório HTML.
 
-## Quem usa esta API
+> A interface para o analista é o site **[CTI Mini-TIP](https://cti-mini-tip.streamlit.app)**, que usa esta API na aba **Triagem com IA**.
 
-O site **[CTI Mini-TIP](https://cti-mini-tip.streamlit.app)** é a interface para o analista: a aba
-**Triagem com IA** chama `POST /analyze/hash` e mostra o resultado. Qualquer outro sistema (SOAR, SIEM,
-scripts) pode usar as mesmas rotas.
+## Visão geral
 
-## Como a triagem funciona
-
-| Etapa | O que faz | IA |
-|---|---|---|
-| Extrair | Organiza o JSON do VirusTotal: detecções, tipo de arquivo, comportamento e rede | Não |
-| Filtrar | Identifica a plataforma real (ex.: macOS Mach-O) e descarta artefatos de outra plataforma e telemetria benigna | Não |
-| Classificar | Gemini, com saída estruturada, define veredito, família, TTPs, IoCs e D3FEND | Sim |
-| Validar | Corrige hashes, aplica a família de artefatos conhecidos e descarta códigos D3FEND fora do catálogo | Não |
-
-## Autenticação
-
-As rotas de análise (`POST /analyze/hash` e `POST /analyze/c2`) consomem cota paga do VirusTotal e do Gemini,
-por isso exigem o cabeçalho `X-API-Key`. As rotas de leitura (`/history`, `/c2/history`, `/report/...`, `/health`)
-são abertas. Para testar aqui, clique em **Authentication** e informe a chave.
+| Item | Valor |
+|---|---|
+| URL base | `https://meli-cti-triage-api.onrender.com` |
+| Formato | JSON (`Content-Type: application/json`) |
+| Autenticação | Cabeçalho `X-API-Key` nas rotas `POST /analyze/*` |
+| Armazenamento | SQLite, com cache por indicador |
 
 ## Início rápido
 
@@ -139,12 +128,26 @@ curl -X POST https://meli-cti-triage-api.onrender.com/analyze/hash \\
   -d '{"hash": "7a8fc48ce4df4448b91a1e6b66410cca6993ac072cb12860b9cfa6438b25ed8e"}'
 ```
 
-## Cache, limites e erros
+Para testar nesta página, informe a chave em **Authentication** e use o botão **Test** de cada rota.
 
-- **Cache:** um hash já analisado volta do SQLite com `"cached": true`. Use `"force_refresh": true` para reprocessar.
-- **Plano gratuito:** o serviço hiberna após cerca de 15 minutos sem uso; a primeira chamada pode levar até 1 minuto.
-- **Erros:** `401` chave ausente ou inválida · `404` indicador desconhecido no VirusTotal · `422` entrada inválida ·
-  `429` limite do VirusTotal · `502`/`504` falha ou demora do VirusTotal ou do Gemini. O motivo vem em `detail`.
+## Como a triagem funciona
+
+1. **Extrair:** organiza o JSON do VirusTotal (detecções, tipo de arquivo, comportamento e rede).
+2. **Filtrar:** identifica a plataforma real, como macOS Mach-O, e descarta ruído de sandbox.
+3. **Classificar (IA):** o Gemini, com saída estruturada, define veredito, família, TTPs, IoCs e D3FEND.
+4. **Validar:** corrige hashes, aplica a família de artefatos conhecidos e descarta códigos D3FEND inválidos.
+
+## Erros
+
+| Código | Significado |
+|---|---|
+| `401` | Chave `X-API-Key` ausente ou inválida |
+| `404` | Indicador desconhecido no VirusTotal, ou relatório ainda não gerado |
+| `422` | Entrada inválida (ex.: hash fora do formato SHA-256) |
+| `429` | Limite de consultas do VirusTotal atingido |
+| `502` / `504` | Falha ou demora do VirusTotal ou do Gemini |
+
+O motivo vem sempre no campo `detail`. No plano gratuito, o serviço hiberna após cerca de 15 minutos sem uso, e a primeira chamada pode levar até 1 minuto.
 """
 
 OPENAPI_TAGS = [
@@ -182,16 +185,16 @@ async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSON
     )
 
 
-@app.get("/health", tags=["Sistema"], summary="Verificar se a API está no ar")
+@app.get("/health", tags=["Sistema"], summary="Status da API")
 async def healthcheck() -> dict[str, str]:
     """Responde `{"status": "ok"}` quando o serviço está no ar. Útil para acordar a API no plano gratuito antes de uma demonstração."""
     return {"status": "ok"}
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-async def api_docs_portal(request: Request) -> HTMLResponse:
+async def api_docs_portal(request: Request, settings: Settings = Depends(get_settings)) -> HTMLResponse:
     """Portal de documentação da API. A interface para o analista é o site CTI Mini-TIP."""
-    return templates.TemplateResponse(request=request, name="docs.html", context={})
+    return templates.TemplateResponse(request=request, name="docs.html", context={"site_url": settings.site_url})
 
 
 @app.get("/docs", include_in_schema=False)
@@ -204,7 +207,7 @@ async def docs_alias() -> RedirectResponse:
     response_model=AnalysisRecord,
     dependencies=[Depends(require_access_key)],
     tags=["Arquivos (hash)"],
-    summary="Analisar um arquivo (SHA-256)",
+    summary="Analisar arquivo",
 )
 async def analyze_hash(
     payload: AnalyzeHashRequest,
@@ -248,7 +251,7 @@ async def analyze_hash(
     "/history",
     response_model=HistoryResponse,
     tags=["Arquivos (hash)"],
-    summary="Listar análises de arquivos",
+    summary="Listar análises",
 )
 async def get_history(
     limit: int = Query(default=50, ge=1, le=200),
@@ -265,7 +268,7 @@ async def get_history(
     response_model=C2AnalysisRecord,
     dependencies=[Depends(require_access_key)],
     tags=["Infraestrutura de C2"],
-    summary="Analisar um IP ou domínio (C2)",
+    summary="Analisar IP ou domínio",
 )
 async def analyze_c2(
     payload: AnalyzeC2Request,
@@ -324,7 +327,7 @@ async def get_c2_history(
     "/report/c2/{indicator:path}",
     response_class=HTMLResponse,
     tags=["Relatórios"],
-    summary="Relatório HTML de C2",
+    summary="Relatório de C2",
 )
 async def render_c2_report(
     indicator: str,
@@ -365,7 +368,7 @@ async def render_c2_report(
     "/report/{file_hash}",
     response_class=HTMLResponse,
     tags=["Relatórios"],
-    summary="Relatório HTML de arquivo",
+    summary="Relatório de arquivo",
 )
 async def render_report(
     file_hash: str,

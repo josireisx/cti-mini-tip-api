@@ -5,8 +5,55 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CTI Malware Triage API · Documentação</title>
     <meta name="description" content="Documentação da API de triagem de malware e C2 com VirusTotal, LangGraph e Gemini." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap"
+    />
+    <style>
+      :root { --scalar-custom-header-height: 60px; }
+      body { margin: 0; background: #FBFAF7; }
+      .api-top {
+        position: sticky; top: 0; z-index: 100; height: 60px; box-sizing: border-box;
+        display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        padding: 0 20px; background: #2D3277; color: #fff;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      .api-top .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .api-top .mark {
+        width: 32px; height: 32px; border-radius: 8px; background: #FFE600; color: #2D3277;
+        display: grid; place-items: center; font: 600 12px 'Space Grotesk', sans-serif; flex: none;
+      }
+      .api-top .name { font: 600 16px 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.01em; white-space: nowrap; }
+      .api-top .tag { font-size: 12px; color: #C9CCEB; white-space: nowrap; }
+      .api-top nav { display: flex; align-items: center; gap: 6px; }
+      .api-top a {
+        color: #E6E8F8; text-decoration: none; font-size: 13px; font-weight: 500;
+        padding: 7px 10px; border-radius: 6px; white-space: nowrap;
+      }
+      .api-top a:hover, .api-top a:focus-visible { background: rgba(255, 255, 255, 0.12); outline: none; }
+      .api-top a.cta { background: #FFE600; color: #2D3277; font-weight: 600; margin-left: 6px; }
+      .api-top a.cta:hover, .api-top a.cta:focus-visible { background: #FFF06A; }
+      .api-top .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #C9CCEB; margin-right: 6px; white-space: nowrap; }
+      .api-top .dot { width: 8px; height: 8px; border-radius: 50%; background: #9AA0C8; }
+      .api-top .status.ok .dot { background: #3DDC84; }
+      @media (max-width: 860px) { .api-top .tag, .api-top .status, .api-top a.secondary { display: none; } }
+    </style>
   </head>
   <body>
+    <header class="api-top">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">CTI</div>
+        <span class="name">CTI Malware Triage API</span>
+        <span class="tag">VirusTotal v3 · LangGraph · Gemini</span>
+      </div>
+      <nav aria-label="Links da API">
+        <span class="status" id="api-status"><span class="dot"></span><span id="api-status-text">verificando</span></span>
+        <a class="secondary" href="/openapi.json">OpenAPI (JSON)</a>
+        <a class="secondary" href="/swagger">Swagger</a>
+        <a class="cta" href="{{ site_url }}" target="_blank" rel="noopener">Abrir o site CTI Mini-TIP</a>
+      </nav>
+    </header>
     <div id="app"></div>
     <script src="/static/scalar/standalone.js"></script>
     <script>
@@ -17,16 +64,14 @@
         darkMode: false,
         hideModels: true,
         hideDarkModeToggle: true,
+        hideClientButton: true,
         showDeveloperTools: "never",
         agent: { disabled: true },
-        hideDownloadButton: false,
-        hideClientButton: false,
         withDefaultFonts: false,
         defaultHttpClient: { targetKey: "shell", clientKey: "curl" },
         authentication: { preferredSecurityScheme: "APIKeyHeader", apiKey: { token: "" } },
         metaData: { title: "CTI Malware Triage API · Documentação" },
         customCss: `
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap');
           .light-mode {
             --scalar-color-1: #1f2433;
             --scalar-color-2: #4a5063;
@@ -49,9 +94,21 @@
             --scalar-font-code: 'JetBrains Mono', ui-monospace, monospace;
             --scalar-radius: 8px;
           }
-          .section-header, h1, h2 { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.01em; }
+          .scalar-app h1, .scalar-app h2, .scalar-app h3 { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.01em; }
+          .scalar-app table td, .scalar-app table th { vertical-align: top; }
+          .scalar-app table td:first-child { white-space: nowrap; font-weight: 500; }
         `,
       });
+      fetch("/health")
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => {
+          if (d.status !== "ok") throw new Error();
+          document.getElementById("api-status").classList.add("ok");
+          document.getElementById("api-status-text").textContent = "API online";
+        })
+        .catch(() => {
+          document.getElementById("api-status-text").textContent = "API indisponível";
+        });
     </script>
   </body>
 </html>
