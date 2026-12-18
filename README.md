@@ -55,7 +55,7 @@ Usuário ─► Site CTI Mini-TIP (cti-mini-tip.streamlit.app, aba "Triagem com 
 ## Estrutura do Projeto
 
 ```text
-meli-cti-challenge/
+cti-mini-tip-api/
 ├── app/
 │   ├── agent/
 │   │   ├── graph.py          # Grafo LangGraph + integração Gemini structured output

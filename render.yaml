@@ -1,7 +1,7 @@
 # Publicação da API no Render (Blueprint). As chaves são preenchidas no painel, nunca aqui.
 services:
   - type: web
-    name: meli-cti-triage-api
+    name: cti-mini-tip-api
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile

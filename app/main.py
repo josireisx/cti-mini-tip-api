@@ -114,7 +114,7 @@ MITRE ATT&CK, IoCs e mitigações do MITRE D3FEND, em JSON, e fica gravada para 
 
 | Item | Valor |
 |---|---|
-| URL base | `https://meli-cti-triage-api.onrender.com` |
+| URL base | `https://cti-mini-tip-api.onrender.com` |
 | Formato | JSON (`Content-Type: application/json`) |
 | Autenticação | Cabeçalho `X-API-Key` nas rotas `POST /analyze/*` |
 | Armazenamento | SQLite, com cache por indicador |
@@ -122,7 +122,7 @@ MITRE ATT&CK, IoCs e mitigações do MITRE D3FEND, em JSON, e fica gravada para 
 ## Início rápido
 
 ```bash
-curl -X POST https://meli-cti-triage-api.onrender.com/analyze/hash \\
+curl -X POST https://cti-mini-tip-api.onrender.com/analyze/hash \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: $CHAVE" \\
   -d '{"hash": "7a8fc48ce4df4448b91a1e6b66410cca6993ac072cb12860b9cfa6438b25ed8e"}'
@@ -163,7 +163,7 @@ app = FastAPI(
     version="1.1.0",
     openapi_tags=OPENAPI_TAGS,
     servers=[
-        {"url": "https://meli-cti-triage-api.onrender.com", "description": "Produção (Render)"},
+        {"url": "https://cti-mini-tip-api.onrender.com", "description": "Produção (Render)"},
         {"url": "http://localhost:8000", "description": "Local (Docker)"},
     ],
     docs_url="/swagger",
