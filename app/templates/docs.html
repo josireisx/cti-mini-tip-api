@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CTI Malware Triage API · Documentação</title>
+    <meta name="description" content="Documentação da API de triagem de malware e C2 com VirusTotal, LangGraph e Gemini." />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script src="/static/scalar/standalone.js"></script>
+    <script>
+      Scalar.createApiReference("#app", {
+        url: "/openapi.json",
+        layout: "modern",
+        theme: "none",
+        darkMode: false,
+        hideModels: true,
+        hideDarkModeToggle: true,
+        showDeveloperTools: "never",
+        agent: { disabled: true },
+        hideDownloadButton: false,
+        hideClientButton: false,
+        withDefaultFonts: false,
+        defaultHttpClient: { targetKey: "shell", clientKey: "curl" },
+        authentication: { preferredSecurityScheme: "APIKeyHeader", apiKey: { token: "" } },
+        metaData: { title: "CTI Malware Triage API · Documentação" },
+        customCss: `
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap');
+          .light-mode {
+            --scalar-color-1: #1f2433;
+            --scalar-color-2: #4a5063;
+            --scalar-color-3: #6b7185;
+            --scalar-color-accent: #2D3277;
+            --scalar-background-1: #FBFAF7;
+            --scalar-background-2: #F5F4F0;
+            --scalar-background-3: #ECEAE3;
+            --scalar-background-accent: #E8EBFB;
+            --scalar-border-color: #E2DFD6;
+            --scalar-sidebar-background-1: #F5F4F0;
+            --scalar-sidebar-item-active-background: #FFE600;
+            --scalar-sidebar-color-active: #2D3277;
+            --scalar-button-1: #2D3277;
+            --scalar-button-1-color: #ffffff;
+            --scalar-button-1-hover: #232864;
+          }
+          :root {
+            --scalar-font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --scalar-font-code: 'JetBrains Mono', ui-monospace, monospace;
+            --scalar-radius: 8px;
+          }
+          .section-header, h1, h2 { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.01em; }
+        `,
+      });
+    </script>
+  </body>
+</html>

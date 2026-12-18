@@ -1,0 +1,1 @@
+Scalar API Reference 1.89.0 (MIT) — https://github.com/scalar/scalar

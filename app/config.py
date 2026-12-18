@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     # Vazia: a API fica aberta, como no uso local. Preenchida: POST exige o cabeçalho X-API-Key.
     api_access_key: str = Field(default="", alias="API_ACCESS_KEY")
+    # Site que usa esta API (porta de entrada do usuário); usado no botão "Nova análise" dos relatórios
+    site_url: str = Field(default="https://cti-mini-tip.streamlit.app", alias="SITE_URL")
 
     @property
     def resolved_database_path(self) -> Path:

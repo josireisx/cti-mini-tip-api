@@ -7,11 +7,11 @@ Plataforma completa em Python para **Cyber Threat Intelligence (CTI)** e triagem
 ## Arquitetura
 
 ```text
-Usuário / Frontend (/)
+Usuário ─► Site CTI Mini-TIP (cti-mini-tip.streamlit.app, aba "Triagem com IA")
         │
         ▼
   FastAPI API
-  ├── GET  /                     → Frontend HTML conectado à API (Hash + C2)
+  ├── GET  /                     → Portal de documentação da API (Scalar; /docs redireciona para cá)
   ├── POST /analyze/hash         → Consulta VirusTotal v3 + Agente LangGraph + Salva no SQLite3
   ├── GET  /history              → Lista histórico de análises de hash salvas
   ├── GET  /report/{hash}        → Relatório HTML limpo, profissional e imprimível (com pivô para C2)
@@ -48,7 +48,7 @@ Usuário / Frontend (/)
   - Contramedidas acionáveis mapeadas para **MITRE D3FEND**;
   - Próximos passos para SOC / Threat Intelligence.
 - **Persistência local em SQLite3**: salva todas as análises com cache por hash (com opção `force_refresh: true` para reanálise).
-- **Frontend HTML (`/`) e Relatório Profissional (`/report/{hash}`)**: interface limpa para envio de hashes, visualização do histórico e impressão/PDF do relatório executivo e técnico.
+- **Frontend: site CTI Mini-TIP** ([cti-mini-tip.streamlit.app](https://cti-mini-tip.streamlit.app)): é a interface do usuário e consome esta API na aba "Triagem com IA". A API expõe apenas a documentação (`/docs`) e o **relatório HTML** (`/report/{hash}`), aberto a partir do site.
 
 ---
 
@@ -67,7 +67,7 @@ meli-cti-challenge/
 │   ├── static/
 │   │   └── styles.css        # Estilos da interface web e do relatório HTML
 │   ├── templates/
-│   │   ├── index.html        # Frontend HTML conectado à API
+│   │   ├── index.html        # Frontend antigo (não usado: a interface é o site CTI Mini-TIP)
 │   │   └── report.html       # Relatório HTML profissional de triagem
 │   ├── config.py             # Carregamento de variáveis do .env
 │   ├── database.py           # Persistência em SQLite3
@@ -130,8 +130,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Acesse no navegador:
-- Frontend Web: `http://localhost:8000/`
-- Documentação interativa (Swagger UI): `http://localhost:8000/docs`
+- Portal de documentação da API: `http://localhost:8000/` (Scalar, com exemplos em curl, Python e JavaScript e botão para testar). Swagger UI em `/swagger`.
+- Interface do usuário: site CTI Mini-TIP, apontando `TRIAGE_API_URL` para esta API
 
 ---
 

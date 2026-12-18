@@ -60,10 +60,16 @@ def test_health_and_frontend_index(api_client) -> None:
     assert health.status_code == 200
     assert health.json() == {"status": "ok"}
 
-    index = client.get("/")
-    assert index.status_code == 200
-    assert "text/html" in index.headers["content-type"]
-    assert "Analisar Hash SHA-256" in index.text
+    # A interface é o site CTI Mini-TIP; a raiz da API é o portal de documentação
+    root = client.get("/")
+    assert root.status_code == 200
+    assert "createApiReference" in root.text and "/openapi.json" in root.text
+    assert client.get("/static/scalar/standalone.js").status_code == 200
+    assert client.get("/docs", follow_redirects=False).headers["location"] == "/"
+    assert client.get("/swagger").status_code == 200
+    spec = client.get("/openapi.json").json()
+    assert spec["components"]["securitySchemes"]["APIKeyHeader"]["name"] == "X-API-Key"
+    assert "CTI Mini-TIP" in spec["info"]["description"]
 
 
 def test_analyze_hash_history_and_html_report_flow(api_client) -> None:

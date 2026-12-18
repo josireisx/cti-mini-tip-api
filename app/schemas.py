@@ -69,7 +69,7 @@ def validate_c2_indicator(value: str) -> tuple[Literal["ip", "domain"], str]:
 
 
 class AnalyzeHashRequest(BaseModel):
-    """Request payload for POST /analyze/hash."""
+    """Corpo de POST /analyze/hash."""
 
     hash: str = Field(
         ...,
@@ -351,7 +351,7 @@ class HistoryResponse(BaseModel):
 
 
 class AnalyzeC2Request(BaseModel):
-    """Request payload for POST /analyze/c2."""
+    """Corpo de POST /analyze/c2."""
 
     indicator: str = Field(
         ...,
