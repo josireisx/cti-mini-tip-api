@@ -205,6 +205,28 @@ http://localhost:8000/report/c2/3.139.131.151
 
 ---
 
+## Publicação no Render e integração com o site
+
+A API pode ser publicada para que o site **CTI Mini-TIP** (cti-mini-tip.streamlit.app) a use na aba **Triagem com IA**. Assim há uma única porta de entrada: o site faz a triagem por consenso e chama esta API para a atribuição de família com LangGraph + Gemini.
+
+```text
+Navegador ─► Site (Streamlit Cloud) ─► API (Render, X-API-Key) ─► VirusTotal v3 + Gemini
+```
+
+1. No Render, crie um **Blueprint** a partir deste repositório. O arquivo `render.yaml` já descreve o serviço Docker.
+2. Preencha no painel: `VT_API_KEY`, `GOOGLE_API_KEY` e `API_ACCESS_KEY` (gere com `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+3. Com `API_ACCESS_KEY` definida, `POST /analyze/hash` e `POST /analyze/c2` exigem o cabeçalho `X-API-Key`. Leitura (`/health`, `/history`, `/report/...`) continua aberta, porque não consome cota.
+
+```bash
+curl -X POST https://<sua-api>.onrender.com/analyze/hash \
+  -H "Content-Type: application/json" -H "X-API-Key: <chave>" \
+  -d '{"hash": "7a8fc48ce4df4448b91a1e6b66410cca6993ac072cb12860b9cfa6438b25ed8e"}'
+```
+
+Limites do plano gratuito: o serviço "dorme" após ~15 minutos sem uso (a primeira chamada leva até ~1 minuto) e o SQLite não persiste entre reinícios. Para uso local nada muda: sem `API_ACCESS_KEY`, a API fica aberta como antes.
+
+---
+
 ## Executando os Testes Unitários (`pytest`)
 
 Todos os testes usam **mocks** para VirusTotal e Gemini, garantindo execução rápida, determinística e **sem consumo de cota de API**:

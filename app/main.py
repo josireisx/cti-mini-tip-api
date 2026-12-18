@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -58,6 +59,21 @@ def get_triage_agent(settings: Settings = Depends(get_settings)) -> MalwareTriag
         google_api_key=settings.google_api_key,
         model_name=settings.gemini_model,
     )
+
+
+def require_access_key(
+    x_api_key: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Exige X-API-Key nas rotas que gastam cota do VirusTotal e do Gemini, quando API_ACCESS_KEY está definida."""
+    expected = settings.api_access_key.strip()
+    if not expected:
+        return
+    if not x_api_key or not hmac.compare_digest(x_api_key.strip().encode(), expected.encode()):
+        raise HTTPException(
+            status_code=401,
+            detail="Chave de acesso ausente ou inválida. Envie o cabeçalho X-API-Key.",
+        )
 
 
 def get_c2_agent(settings: Settings = Depends(get_settings)) -> C2TriageAgent:
@@ -129,6 +145,7 @@ async def index_page(
 @app.post(
     "/analyze/hash",
     response_model=AnalysisRecord,
+    dependencies=[Depends(require_access_key)],
     tags=["Threat Intelligence"],
     summary="Analisar um hash SHA-256 via VirusTotal v3 + Agente LangGraph/Gemini",
 )
@@ -183,6 +200,7 @@ async def get_history(
 @app.post(
     "/analyze/c2",
     response_model=C2AnalysisRecord,
+    dependencies=[Depends(require_access_key)],
     tags=["C2 Infrastructure"],
     summary="Analisar um IP ou domínio suspeito de C2 via VirusTotal v3 + LangGraph/Gemini",
 )

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     database_path: str = Field(default="data/cti_triage.db", alias="DATABASE_PATH")
     vt_timeout_seconds: float = Field(default=30.0, alias="VT_TIMEOUT_SECONDS")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+    # Vazia: a API fica aberta, como no uso local. Preenchida: POST exige o cabeçalho X-API-Key.
+    api_access_key: str = Field(default="", alias="API_ACCESS_KEY")
 
     @property
     def resolved_database_path(self) -> Path:

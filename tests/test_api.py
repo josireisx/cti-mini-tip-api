@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.agent.graph import MalwareTriageAgent
 from app.database import AnalysisRepository
+from app.config import Settings, get_settings
 from app.main import app, get_repository, get_triage_agent, get_vt_client
 from app.schemas import TriageReport
 from app.services.virustotal import VirusTotalNotFoundError
@@ -139,3 +140,20 @@ def test_analyze_hash_validation_and_error_handling(temp_repo: AnalysisRepositor
             assert invalid_report.status_code == 400
     finally:
         app.dependency_overrides.clear()
+
+
+def test_access_key_required_when_configured(api_client, monkeypatch) -> None:
+    """Com API_ACCESS_KEY definida, POST /analyze/hash recusa pedido sem a chave certa."""
+    client, fake_vt, _ = api_client
+    app.dependency_overrides[get_settings] = lambda: Settings(API_ACCESS_KEY="chave-teste")
+
+    assert client.post("/analyze/hash", json={"hash": SAMPLE_SHA256}).status_code == 401
+    wrong = client.post("/analyze/hash", json={"hash": SAMPLE_SHA256}, headers={"X-API-Key": "errada"})
+    assert wrong.status_code == 401
+    assert client.post("/analyze/c2", json={"indicator": "kys.li"}).status_code == 401
+    assert fake_vt.calls == []
+
+    ok = client.post("/analyze/hash", json={"hash": SAMPLE_SHA256}, headers={"X-API-Key": "chave-teste"})
+    assert ok.status_code == 200
+    assert client.get("/health").status_code == 200
+    assert client.get("/history").status_code == 200

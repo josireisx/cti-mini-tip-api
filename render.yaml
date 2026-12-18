@@ -1,0 +1,19 @@
+# Publicação da API no Render (Blueprint). As chaves são preenchidas no painel, nunca aqui.
+services:
+  - type: web
+    name: meli-cti-triage-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: VT_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: API_ACCESS_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: DATABASE_PATH
+        value: /app/data/cti_triage.db

@@ -44,6 +44,15 @@
           </button>
         </div>
         <div class="form-options">
+          <input
+            id="access-key"
+            class="input-hash"
+            type="password"
+            placeholder="Chave de acesso (só na versão publicada)"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-options">
           <label class="checkbox-label">
             <input id="force-refresh" type="checkbox" />
             Forçar nova consulta no VirusTotal e reprocessar triagem (ignorar cache SQLite)
@@ -236,6 +245,13 @@
   </div>
 
   <script>
+    function requestHeaders() {
+      const headers = { "Content-Type": "application/json" };
+      const key = document.getElementById("access-key").value.trim();
+      if (key) headers["X-API-Key"] = key;
+      return headers;
+    }
+
     const SAMPLE_HASH = "7a8fc48ce4df4448b91a1e6b66410cca6993ac072cb12860b9cfa6438b25ed8e";
     const SAMPLE_C2 = "3.139.131.151";
 
@@ -343,7 +359,7 @@
       try {
         const response = await fetch("/analyze/hash", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: requestHeaders(),
           body: JSON.stringify({
             hash: sha256,
             force_refresh: forceRefresh.checked,
@@ -457,7 +473,7 @@
       try {
         const response = await fetch("/analyze/c2", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: requestHeaders(),
           body: JSON.stringify({
             indicator,
             force_refresh: c2ForceRefresh.checked,

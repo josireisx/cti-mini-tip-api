@@ -17,6 +17,19 @@ from app.schemas import (
     TriageReport,
 )
 
+
+
+@pytest.fixture(autouse=True)
+def _api_sem_chave_de_acesso(monkeypatch):
+    """Os testes não dependem de uma API_ACCESS_KEY que esteja no .env local."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("API_ACCESS_KEY", "")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 SAMPLE_SHA256 = "7a8fc48ce4df4448b91a1e6b66410cca6993ac072cb12860b9cfa6438b25ed8e"
 
 
